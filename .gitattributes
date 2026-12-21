@@ -1,0 +1,7 @@
+phase1a/fonts/** -text
+phase1a/fonts/**/OFL.txt -whitespace
+phase1a/materials/** -text
+*.npz binary
+phase1a/data/manifest.jsonl text eol=lf
+phase1a/assets.lock.json text eol=lf
+*.ipynb text eol=lf

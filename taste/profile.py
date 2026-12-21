@@ -12,11 +12,20 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
+from .aesthetic import Aesthetic
 from .encode import Onnx, Pixels
 from .models import MODELS, VARIANTS
 from .retrieval import rank_vector
 
-DIMENSIONS = {"clip-int8": 512, "clip-fp32": 512, "siglip-int8": 768, "pixels": 656}
+DIMENSIONS = {
+    "clip-int8": 512,
+    "clip-fp32": 512,
+    "siglip-int8": 768,
+    "pixels": 656,
+    "edges": 384,
+    "mixed": 896,
+    "clip-mid4": 1536,
+}
 
 
 def space(name):
@@ -25,6 +34,12 @@ def space(name):
         return f"{repo}@{rev}/{name}/rgb-pool-unit-v1"
     if name == "pixels":
         return "cognitaste/pixels@1/rgb-hist-grid-unit"
+    if name in ("edges", "mixed"):
+        return f"cognitaste/{name}@1/128px-hog-lbp-unit"
+    if name == "clip-mid4":
+        from phase1a.assets import CLIP_REV
+
+        return f"openai/clip-vit-base-patch32@{CLIP_REV}/fp32-block4-patch-mean-std-unit-v1"
     raise ValueError(name)
 
 
@@ -111,7 +126,7 @@ class Profile:
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("profile", type=Path)
-    p.add_argument("--encoder", choices=[*VARIANTS, "pixels"], default="pixels")
+    p.add_argument("--encoder", choices=DIMENSIONS, default="pixels")
     sub = p.add_subparsers(dest="action", required=True)
     f = sub.add_parser("feedback")
     f.add_argument("context")
@@ -123,7 +138,14 @@ def main():
     q.add_argument("images", type=Path, nargs="+")
     args = p.parse_args()
     args.profile.parent.mkdir(parents=True, exist_ok=True)
-    enc = Pixels("pixels") if args.encoder == "pixels" else Onnx(args.encoder)
+    if args.encoder in ("edges", "mixed"):
+        enc = Aesthetic(color=args.encoder == "mixed")
+    elif args.encoder == "clip-mid4":
+        from phase1a.encoders import TorchEncoder
+
+        enc = TorchEncoder(args.encoder)
+    else:
+        enc = Pixels("pixels") if args.encoder == "pixels" else Onnx(args.encoder)
     with closing(Profile(args.profile)) as store:
         if args.action in ("feedback", "rebuild"):
             data = args.image.read_bytes()

@@ -1,4 +1,10 @@
-# CogniTaste · Taste Engine Phase 0
+# CogniTaste · Taste Engine research
+
+**Phase 1A** compares frozen style encoders, CLIP patch statistics and lightweight alternatives on a 3,200-image controlled dataset. It includes local CPU results, universal training experiments and four Colab notebooks. [Research guide](phase1a/README.md) · [Findings](phase1a/FINDINGS.md) · [Dataset](phase1a/DATASET.md)
+
+For an existing private calibration packet, run `python -m taste.calibrate private/phase1` and open [the local browser interface](http://127.0.0.1:8765/).
+
+## Phase 0
 
 An offline experiment in remembering a person's visual preferences through signed examples, context and exact retrieval. It runs on a CPU and fits the reference i5 laptop. All reported judgments are simulated or derived from the specimen generator.
 

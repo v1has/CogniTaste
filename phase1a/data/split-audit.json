@@ -1,0 +1,44 @@
+{
+  "train/validation": {
+    "min_rgb_rmse": 0.14936361268544207,
+    "ids": [
+      "type-broadside-13-color",
+      "components-index-9-other"
+    ]
+  },
+  "train/test": {
+    "min_rgb_rmse": 0.3185697848508152,
+    "ids": [
+      "type-broadside-15-texture",
+      "components-folio-10-other"
+    ]
+  },
+  "train/domain": {
+    "min_rgb_rmse": 0.17317392296804382,
+    "ids": [
+      "composition-broadside-13-other",
+      "packaging-carton-10-color"
+    ]
+  },
+  "validation/test": {
+    "min_rgb_rmse": 0.26889578794881397,
+    "ids": [
+      "components-index-9-color-match",
+      "type-folio-3-layout"
+    ]
+  },
+  "validation/domain": {
+    "min_rgb_rmse": 0.147060730910484,
+    "ids": [
+      "type-index-12-font",
+      "packaging-carton-7-color-match"
+    ]
+  },
+  "test/domain": {
+    "min_rgb_rmse": 0.29823900024101807,
+    "ids": [
+      "type-folio-8-other",
+      "packaging-carton-7-color"
+    ]
+  }
+}

@@ -82,7 +82,7 @@ def prepare(path, seed):
     write_rows(path / "held-out.csv", held)
 
 
-def score(path):
+def score(path, additional=None, output_file="scored.csv"):
     def read(name):
         with (path / name).open(newline="", encoding="utf-8-sig") as f:
             return list(csv.DictReader(f))
@@ -114,6 +114,8 @@ def score(path):
         i: unit(np.concatenate([v, vectors["clip-int8"][i]]))
         for i, v in vectors["pixels"].items()
     }
+    if additional:
+        vectors.update(additional)
     records = []
     for name, emb in vectors.items():
         mem = [
@@ -148,7 +150,7 @@ def score(path):
                     decision=decision,
                 )
             )
-    write_rows(path / "scored.csv", records)
+    write_rows(path / output_file, records)
     for name in vectors:
         eligible = [
             r
