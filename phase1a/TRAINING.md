@@ -21,4 +21,6 @@ The baseline hypotheses and four-factor weights are research choices. The test p
 
 ## Preference memory
 
+The intermediate readout is available through the normal profile commands with `--encoder clip-mid4`. It uses the pinned FP32 checkpoint, a 1,536-dimensional versioned space, and the same signed feedback and cache-rebuild operations as the other encoders. Select `--encoder clip-int8` separately for semantic retrieval.
+
 Phase 0 space IDs and the schema remain readable. The CLI also accepts `--encoder edges` (384-D grayscale) and `--encoder mixed` (896-D including a color block). Use the existing `rebuild` operation with original assets. Old feedback remains authoritative across both spaces. Scores and nearest examples from different spaces must be computed separately. A deployed universal head needs a distinct space identifier containing its weight digest, base revision, preprocessing, pooling and normalization version. Experimental heads are saved outside the store, so changing an experiment cannot silently reinterpret past feedback. [Profile specification](../docs/profile.md)

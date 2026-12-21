@@ -41,6 +41,8 @@ Model acquisition needs internet once. Each model runs locally in its own proces
 
 The reference machine was an i5-1334U with 16 GB RAM, running Windows 11 and Python 3.12.10. For the full regression suite generate the Phase 0 working specimens first, then run `python -m unittest discover -s tests -v`. Relative paths in research commands assume the repository root.
 
+Run `python -m phase1a.head_runs` to reproduce the three-seed projection and triplet fits on CPU. Run `python -m phase1a.tables` to rebuild the readable comparison tables. The exact measured package versions are in [windows.lock](windows.lock).
+
 ### Personal calibration
 
 `python -m taste.calibrate private/phase1` serves an existing packet at [127.0.0.1:8765](http://127.0.0.1:8765/). The local server saves directly to the existing CSVs in their original order. After completion, `python -m phase1a.personal private/phase1` optionally replays the five frozen alternatives against those same choices. It writes a separate local score file, uses the original images, and performs no fitting. Any such reuse of an already-scored holdout is exploratory. [Original calibration protocol](../docs/human-pilot.md)
