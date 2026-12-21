@@ -1,0 +1,268 @@
+"""Serve an existing blinded packet on loopback. Run from the repository root."""
+
+import argparse
+import csv
+import hashlib
+import hmac
+import html
+import json
+import os
+import secrets
+import subprocess
+import sys
+import tempfile
+import threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from urllib.parse import parse_qs
+
+STAGES = [
+    (
+        "Calibration",
+        "calibration.csv",
+        "label",
+        ("image",),
+        {"1": "Like", "0": "Neutral", "-1": "Dislike"},
+    ),
+    (
+        "Held-out evaluation",
+        "held-out.csv",
+        "choice",
+        ("left", "right"),
+        {s: s.title() for s in ("left", "right", "tie", "skip")},
+    ),
+]
+BRIEFS = {
+    "library": "Choose a design for a library reading series.",
+    "concert": "Choose a design for a live concert series.",
+}
+
+
+class Packet:
+    def __init__(self, directory):
+        self.directory = directory.resolve(strict=True)
+        self.secret = secrets.token_bytes(32)
+        self.lock = threading.Lock()
+        self.current()
+
+    def current(self):
+        for stage, (name, file, field, images, options) in enumerate(STAGES):
+            path = self.directory / file
+            with path.open(encoding="utf-8-sig", newline="") as f:
+                reader = csv.DictReader(f)
+                if not {field, "context", *images} <= set(reader.fieldnames or []):
+                    raise ValueError(f"Invalid columns in {file}")
+                rows = list(reader)
+            if not rows or any(r[field] not in {"", *options} for r in rows):
+                raise ValueError(f"Invalid or missing responses in {file}")
+            done = sum(bool(r[field]) for r in rows)
+            if done < len(rows):
+                index, row = next((i, r) for i, r in enumerate(rows) if not r[field])
+                token = hmac.new(
+                    self.secret,
+                    json.dumps([stage, index, row]).encode(),
+                    hashlib.sha256,
+                ).hexdigest()
+                return stage, rows, index, done, token
+        return None
+
+    def image(self, relative):
+        p = (self.directory / relative).resolve(strict=True)
+        if (
+            not p.is_relative_to(self.directory / "images")
+            or p.suffix.lower() != ".png"
+        ):
+            raise ValueError("Invalid packet image")
+        return p.read_bytes()
+
+    def save(self, trial, value):
+        state = self.current()
+        if not state or trial != state[4]:
+            return False
+        stage, rows, index, _, _ = state
+        _, file, field, _, options = STAGES[stage]
+        if value not in options:
+            raise ValueError("Invalid response")
+        rows[index][field] = value
+        with tempfile.NamedTemporaryFile(
+            dir=self.directory, mode="w", encoding="utf-8", newline="", delete=False
+        ) as tmp:
+            dest = Path(tmp.name)
+            try:
+                writer = csv.DictWriter(tmp, fieldnames=list(rows[0]))
+                writer.writeheader()
+                writer.writerows(rows)
+                tmp.flush()
+                os.fsync(tmp.fileno())
+            except Exception:
+                tmp.close()
+                dest.unlink(missing_ok=True)
+                raise
+        try:
+            os.replace(dest, self.directory / file)
+        finally:
+            dest.unlink(missing_ok=True)
+        return True
+
+
+STYLE = """
+*{box-sizing:border-box}body{margin:0;background:#f7f6f2;color:#232725;font:16px system-ui,sans-serif}
+main{max-width:800px;margin:auto;padding:clamp(18px,4vw,40px)}header{display:flex;align-items:center;
+justify-content:space-between;font-size:14px;gap:10px}header b{letter-spacing:-.03em;font-size:19px}
+progress{width:100%;height:5px;accent-color:#314c44;margin:14px 0 28px}h1{font:normal clamp(25px,4vw,36px) Georgia,serif;margin:0 0 8px}
+p{margin:0 0 18px;color:#485049}.images{display:flex;gap:clamp(8px,3vw,24px);justify-content:center;
+padding:24px 8px;background:white;border:1px solid #d4d6d0;border-radius:8px}
+figure{margin:0;min-width:0;text-align:center}img{width:256px;max-width:100%;height:auto;display:block}
+figcaption{font-size:14px;margin-top:8px}.actions{display:flex;justify-content:center;gap:8px;margin:20px 0;flex-wrap:wrap}
+button,a{font:inherit}button{padding:10px 15px;min-height:44px;min-width:78px;border-radius:6px;background:white;
+color:#202b25;border:1px solid #8a938e;cursor:pointer}button:hover,button:focus-visible{background:#e4ebe6}
+a{color:#214c3d}pre{white-space:pre-wrap}small{color:#52625a}
+"""
+
+
+def page(body):
+    return (
+        "<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content='width=device-width, initial-scale=1'>"
+        "<title>CogniTaste · Calibration</title><style>"
+        + STYLE
+        + "</style><main>"
+        + body
+        + "</main></html>"
+    ).encode()
+
+
+def handler(packet):
+    class Handler(BaseHTTPRequestHandler):
+        def parse_request(self):
+            if not super().parse_request():
+                return False
+            if self.headers.get("Host") not in {
+                f"127.0.0.1:{self.server.server_port}",
+                f"localhost:{self.server.server_port}",
+            }:
+                self.send_error(403)
+                return False
+            return True
+
+        def log_message(self, *args):
+            pass
+
+        def send(self, body, kind="text/html; charset=utf-8", code=200):
+            self.send_response(code)
+            self.send_header("Content-Type", kind)
+            self.send_header("Content-Length", str(len(body)))
+            self.send_header("Cache-Control", "no-store")
+            self.send_header(
+                "Content-Security-Policy",
+                "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'",
+            )
+            self.end_headers()
+            self.wfile.write(body)
+
+        def do_GET(self):
+            with packet.lock:
+                state = packet.current()
+                if self.path == "/":
+                    if not state:
+                        return self.send(
+                            page(
+                                "<header><b>CogniTaste</b></header><h1>Evaluation complete</h1>"
+                                "<p>All responses are saved.</p><p><a href='/results'>View predictions</a> · <a href='/key'>View packet key</a></p>"
+                            )
+                        )
+                    stage, rows, index, done, token = state
+                    name, _, _, images, options = STAGES[stage]
+                    row = rows[index]
+                    figs = "".join(
+                        f"<figure><img src='/image/{token}/{i}' alt='{side.title()} design'>"
+                        + (
+                            f"<figcaption>{side.title()}</figcaption>"
+                            if len(images) > 1
+                            else ""
+                        )
+                        + "</figure>"
+                        for i, side in enumerate(images)
+                    )
+                    buttons = "".join(
+                        f"<button name=value value='{v}'>{label}</button>"
+                        for v, label in options.items()
+                    )
+                    brief = html.escape(BRIEFS.get(row["context"], row["context"]))
+                    return self.send(
+                        page(
+                            f"<header><b>CogniTaste</b><span>{name} · {done} of {len(rows)} saved</span></header>"
+                            f"<progress value='{done}' max='{len(rows)}' aria-label='Phase progress'></progress>"
+                            f"<h1>{brief}</h1><p>{'How do you feel about this design?' if stage == 0 else 'Which design would you choose?'}</p>"
+                            f"<div class=images>{figs}</div><form method=post action='/answer' class=actions>"
+                            f"<input type=hidden name=trial value='{token}'>{buttons}</form><small>Your choice saves automatically. You can close this page and resume later.</small>"
+                        )
+                    )
+                if state and self.path.startswith("/image/"):
+                    stage, rows, index, _, token = state
+                    for i, field in enumerate(STAGES[stage][3]):
+                        if self.path == f"/image/{token}/{i}":
+                            return self.send(
+                                packet.image(rows[index][field]), "image/png"
+                            )
+                if not state and self.path == "/key":
+                    return self.send(
+                        (packet.directory / "key.json").read_bytes(), "application/json"
+                    )
+                if not state and self.path == "/results":
+                    subprocess.run(
+                        [
+                            sys.executable,
+                            "-m",
+                            "taste.panel",
+                            "score",
+                            str(packet.directory),
+                        ],
+                        check=True,
+                        capture_output=True,
+                    )
+                    return self.send(
+                        (packet.directory / "scored.csv").read_bytes(),
+                        "text/plain; charset=utf-8",
+                    )
+                self.send_error(404)
+
+        def do_POST(self):
+            if (
+                self.path != "/answer"
+                or self.headers.get_content_type()
+                != "application/x-www-form-urlencoded"
+            ):
+                return self.send_error(400)
+            try:
+                length = int(self.headers.get("Content-Length", "0"))
+                if not 0 < length <= 512:
+                    return self.send_error(400)
+                fields = parse_qs(self.rfile.read(length).decode(), strict_parsing=True)
+                with packet.lock:
+                    packet.save(fields["trial"][0], fields["value"][0])
+            except (KeyError, ValueError):
+                return self.send_error(400)
+            except OSError:
+                return self.send(
+                    page(
+                        "<h1>Response could not be saved</h1><p>Close the CSV if it is open in another application, then <a href='/'>return to the trial</a>.</p>"
+                    ),
+                    code=503,
+                )
+            self.send_response(303)
+            self.send_header("Location", "/")
+            self.end_headers()
+
+    return Handler
+
+
+if __name__ == "__main__":
+    p = argparse.ArgumentParser(description=__doc__)
+    p.add_argument("packet", type=Path, nargs="?", default=Path("private/phase1"))
+    p.add_argument("--port", type=int, default=8765)
+    args = p.parse_args()
+    with ThreadingHTTPServer(
+        ("127.0.0.1", args.port), handler(Packet(args.packet))
+    ) as server:
+        print(f"Open http://127.0.0.1:{server.server_port}/", flush=True)
+        server.serve_forever()

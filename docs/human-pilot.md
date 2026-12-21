@@ -13,6 +13,8 @@ Use the packet's numbered PNGs. Keep `key.json`, model outputs and score tables 
 
 ## Give feedback, then make choices
 
+For the local browser interface, run `python -m taste.calibrate private/phase1` from the repository root and open [the local session](http://127.0.0.1:8765/). Click Like, Neutral or Dislike, then use Left, Right, Tie or Skip for the paired trials. Each click saves to the packet's CSV. Reopen the same URL or restart the server against the same directory to resume. The final screen offers the predictions and packet key. To label manually, follow the equivalent CSV procedure below.
+
 1. Open `calibration.csv`. View each named image and enter 1 for preferred, -1 for rejected or 0 for neutral in that row's context. There are 24 judgments across three calibration subjects. Keep the original row identifiers. Save the file after each session.
 2. Take a break. Open `held-out.csv`. Each row names two local images. Enter `left`, `right`, `tie` or `skip`. There are 24 primary comparisons across three different subjects, two domains and two contexts, plus four hidden reversed repeats. Enter your genuine judgment even if it contradicts a calibration label. Withhold all these choices from the model until scoring.
 3. Freeze the responses. Run `python -m taste.panel score private/phase1`. The scorer builds memories solely from calibration. It reports repeat agreement, correct decisions, answered pairs and decisive human judgments. `scored.csv` preserves per-trial decisions for pixels, quantized CLIP and their fixed hybrid. This step uses the committed specimen vectors offline.
