@@ -35,12 +35,13 @@ class Adapter(nn.Module):
 
 
 class Head(nn.Module):
-    def __init__(self, width):
+    def __init__(self, width, supervised):
         super().__init__()
         self.project = nn.Sequential(
             nn.Linear(width, 256), nn.GELU(), nn.Linear(256, 128)
         )
-        self.labels = nn.Linear(128, len(AXES) * 8)
+        if supervised:
+            self.labels = nn.Linear(128, len(AXES) * 8)
 
     def forward(self, x):
         return F.normalize(self.project(x), dim=-1)
@@ -128,7 +129,7 @@ def main(
                 )
         if any(r["id"] not in source for r in train):
             raise ValueError("Generate full inputs with phase1a.extract mixed --full")
-        model = Head(len(next(iter(source.values()))))
+        model = Head(len(next(iter(source.values()))), supervised=mode == "projection")
     model.to(device)
     params = [p for p in model.parameters() if p.requires_grad]
     optim = torch.optim.AdamW(params, lr=2e-4 if mode == "lora" else 1e-3)
