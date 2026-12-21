@@ -89,11 +89,11 @@ class BrowserSessionTests(unittest.TestCase):
                     server.shutdown()
                     thread.join()
 
-    def test_field_study_links_and_results(self):
+    def test_field_study_links_reserve_gate_and_results(self):
         with tempfile.TemporaryDirectory() as tmp:
             path = Path(tmp)
             (path / "images").mkdir()
-            refs = [f"images/{c}.png" for c in "abcd"]
+            refs = [f"images/{c}.png" for c in "abcdef"]
             for i, ref in enumerate(refs):
                 Image.new("RGB", (8, 8), (60 * i, 0, 0)).save(path / ref)
             cal = [
@@ -104,19 +104,26 @@ class BrowserSessionTests(unittest.TestCase):
                 dict(context="x", left=refs[2], right=refs[3], choice="", trial=1),
                 dict(context="x", left=refs[3], right=refs[2], choice="", trial=2),
             ]
+            reserve = [
+                dict(context="x", image=refs[4], label=""),
+                dict(context="x", image=refs[5], label=""),
+            ]
             write_rows(path / "calibration.csv", cal)
+            write_rows(path / "reserve.csv", reserve)
             write_rows(path / "held-out.csv", held)
             (path / "key.json").write_text(json.dumps(dict(repeats=[[1, 2]])))
             spec = dict(
-                study="real-commissions-v1",
+                study="real-commissions-v2",
+                models=list(MODELS),
                 calibration=order_digest(cal, "label"),
+                reserve=order_digest(reserve, "label"),
                 heldout=order_digest(held, "choice"),
                 key_sha256=digest(path / "key.json"),
                 cache_sha256={},
             )
             for name in MODELS:
                 cache = path / (name + ".npz")
-                np.savez(cache, refs=refs, vectors=np.eye(2)[[0, 1, 0, 1]])
+                np.savez(cache, refs=refs, vectors=np.eye(2)[[0, 0, 0, 1, 1, 1]])
                 spec["cache_sha256"][name] = digest(cache)
             (path / "study.json").write_text(json.dumps(spec))
             packet = Packet(path)
@@ -131,8 +138,15 @@ class BrowserSessionTests(unittest.TestCase):
                         with urllib.request.urlopen(base + route) as r:
                             return r.read().decode()
 
-                    for answer in ("1", "-1", "left", "right"):
+                    for stage, answer in [
+                        ("Calibration ·", "1"),
+                        ("Calibration ·", "0"),
+                        ("Calibration, continued · 0 of 2 saved", "-1"),
+                        ("Held-out evaluation · 0 of 2", "left"),
+                        ("Held-out evaluation · 1 of 2", "right"),
+                    ]:
                         body = read("/")
+                        self.assertIn(stage, body)
                         self.assertIn("images commission", body)
                         token = re.search("name=trial value='([^']+)'", body)[1]
                         self.assertIn(f"<a href='/image/{token}/0'", body)
@@ -143,6 +157,10 @@ class BrowserSessionTests(unittest.TestCase):
                     results = read("/results")
                     self.assertIn("Reversed-repeat agreement: 1/1", results)
                     self.assertEqual(results.count("forced 1/1"), len(MODELS))
+                    self.assertIn("1 liked, 1 disliked, 1 neutral", results)
+                    with (path / "reserve.csv").open(newline="") as f:
+                        labels = [r["label"] for r in csv.DictReader(f)]
+                    self.assertEqual(labels, ["-1", ""])
                 finally:
                     server.shutdown()
                     thread.join()

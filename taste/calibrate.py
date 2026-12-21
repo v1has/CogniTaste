@@ -32,6 +32,8 @@ STAGES = [
         {s: s.title() for s in ("left", "right", "tie", "skip")},
     ),
 ]
+# Optional extra calibration for commissioning packets, gated on missing signs.
+RESERVE = ("Calibration, continued", "reserve.csv", *STAGES[0][2:])
 BRIEFS = {
     "library": "Choose a design for a library reading series.",
     "concert": "Choose a design for a live concert series.",
@@ -44,14 +46,18 @@ class Packet:
         self.secret = secrets.token_bytes(32)
         self.lock = threading.Lock()
         study_file = self.directory / "study.json"
-        self.field_study = (
-            study_file.exists()
-            and json.loads(study_file.read_text()).get("study") == "real-commissions-v1"
-        )
+        self.field_study = study_file.exists() and json.loads(
+            study_file.read_text()
+        ).get("study", "").startswith("real-commissions-")
+        self.stages = list(STAGES)
+        if (self.directory / RESERVE[1]).exists():
+            self.stages.insert(1, RESERVE)
         self.current()
 
     def current(self):
-        for stage, (name, file, field, images, options) in enumerate(STAGES):
+        """Next unanswered row as (stage, rows, index, done, total, token), or None."""
+        signs = {}
+        for stage, (name, file, field, images, options) in enumerate(self.stages):
             path = self.directory / file
             with path.open(encoding="utf-8-sig", newline="") as f:
                 reader = csv.DictReader(f)
@@ -60,15 +66,27 @@ class Packet:
                 rows = list(reader)
             if not rows or any(r[field] not in {"", *options} for r in rows):
                 raise ValueError(f"Invalid or missing responses in {file}")
+            if field == "label":
+                for r in rows:
+                    signs.setdefault(r["context"], set()).add(r[field])
+            # Reserve rows are only asked while their brief lacks a like or a dislike.
+            pending = [
+                i
+                for i, r in enumerate(rows)
+                if not r[field]
+                and not (
+                    file == RESERVE[1] and {"1", "-1"} <= signs.get(r["context"], set())
+                )
+            ]
             done = sum(bool(r[field]) for r in rows)
-            if done < len(rows):
-                index, row = next((i, r) for i, r in enumerate(rows) if not r[field])
+            if pending:
+                index = pending[0]
                 token = hmac.new(
                     self.secret,
-                    json.dumps([stage, index, row]).encode(),
+                    json.dumps([stage, index, rows[index]]).encode(),
                     hashlib.sha256,
                 ).hexdigest()
-                return stage, rows, index, done, token
+                return stage, rows, index, done, done + len(pending), token
         return None
 
     def image(self, relative):
@@ -82,10 +100,10 @@ class Packet:
 
     def save(self, trial, value):
         state = self.current()
-        if not state or trial != state[4]:
+        if not state or trial != state[-1]:
             return False
-        stage, rows, index, _, _ = state
-        _, file, field, _, options = STAGES[stage]
+        stage, rows, index = state[:3]
+        _, file, field, _, options = self.stages[stage]
         if value not in options:
             raise ValueError("Invalid response")
         rows[index][field] = value
@@ -179,8 +197,8 @@ def handler(packet):
                                 "<p>All responses are saved.</p><p><a href='/results'>View predictions</a> · <a href='/key'>View packet key</a></p>"
                             )
                         )
-                    stage, rows, index, done, token = state
-                    name, _, _, images, options = STAGES[stage]
+                    stage, rows, index, done, total, token = state
+                    name, _, _, images, options = packet.stages[stage]
                     row = rows[index]
                     figs = "".join(
                         "<figure>"
@@ -206,16 +224,16 @@ def handler(packet):
                     brief = html.escape(BRIEFS.get(row["context"], row["context"]))
                     return self.send(
                         page(
-                            f"<header><b>CogniTaste</b><span>{name} · {done} of {len(rows)} saved</span></header>"
-                            f"<progress value='{done}' max='{len(rows)}' aria-label='Phase progress'></progress>"
-                            f"<h1>{brief}</h1><p>{'How do you feel about this design?' if stage == 0 else 'Which design would you choose?'}</p>"
+                            f"<header><b>CogniTaste</b><span>{name} · {done} of {total} saved</span></header>"
+                            f"<progress value='{done}' max='{total}' aria-label='Phase progress'></progress>"
+                            f"<h1>{brief}</h1><p>{'How do you feel about this design?' if len(images) == 1 else 'Which design would you choose?'}</p>"
                             f"<div class='images{' commission' if packet.field_study else ''}'>{figs}</div><form method=post action='/answer' class=actions>"
                             f"<input type=hidden name=trial value='{token}'>{buttons}</form><small>Your choice saves automatically. You can close this page and resume later.</small>"
                         )
                     )
                 if state and self.path.startswith("/image/"):
-                    stage, rows, index, _, token = state
-                    for i, field in enumerate(STAGES[stage][3]):
+                    stage, rows, index, *_, token = state
+                    for i, field in enumerate(packet.stages[stage][3]):
                         if self.path == f"/image/{token}/{i}":
                             return self.send(
                                 packet.image(rows[index][field]), "image/png"

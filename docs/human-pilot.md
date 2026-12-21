@@ -1,6 +1,10 @@
 # Your Phase 1 calibration session
 
-For the follow-up study with exhibition landing pages and magazine covers, start the existing packet with `python -m taste.calibrate private/real-designs-01 --port 8766` and open [the local evaluation](http://127.0.0.1:8766/). Click an image to see it at full size. The completed packet's **View predictions** link compares frozen fourth-block CLIP, ALADIN and CSD on the same primary judgments. It shows forced-choice accuracy, selective accuracy with coverage, and agreement on reversed repeats. Detailed predictions are written to the packet's local `scored.csv`. The instructions below describe the earlier synthetic packet.
+For the follow-up study with exhibition landing pages and magazine covers, start the existing packet with `python -m taste.calibrate private/real-designs-01 --port 8766` and open [the local evaluation](http://127.0.0.1:8766/). Click an image to see it at full size. The completed packet's **View predictions** link compares frozen fourth-block CLIP, ALADIN and CSD on the same primary judgments. It shows forced-choice accuracy, selective accuracy with coverage, and agreement on reversed repeats. Detailed predictions are written to the packet's local `scored.csv`.
+
+The second commissioning packet uses 34 new artworks. Start it with `python -m taste.calibrate private/real-designs-02 --port 8767` and open [the second evaluation](http://127.0.0.1:8767/). It has 24 calibration designs and 52 held-out trials. If a brief ends calibration without at least one liked and one disliked design, up to eight more calibration designs for that brief appear before the held-out stage. Answer them as honestly as the others. **View predictions** also reports grayscale edge features as a cheap comparator.
+
+The instructions below describe the earlier synthetic packet.
 
 **Question.** After a small calibration session, can the system anticipate which design you pick for a given brief? Start with one person. This protocol measures within-person agreement on these stimuli. It cannot establish population-wide accuracy.
 
