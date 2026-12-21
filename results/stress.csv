@@ -1,0 +1,49 @@
+encoder,query,scenario,score,reason
+clip-int8,flat-gray,known,-0.04237687587738037,
+clip-int8,flat-gray,unknown-context,,missing signed evidence
+clip-int8,flat-gray,positive-only,,missing signed evidence
+clip-int8,flat-gray,contradictory-copies,0.0,conflicting or indistinct evidence
+clip-int8,familiar-cream,known,-0.026210308074951172,weak reference match
+clip-int8,familiar-cream,unknown-context,,missing signed evidence
+clip-int8,familiar-cream,positive-only,,missing signed evidence
+clip-int8,familiar-cream,contradictory-copies,0.0,weak reference match
+clip-int8,noise,known,-0.03507035970687866,weak reference match
+clip-int8,noise,unknown-context,,missing signed evidence
+clip-int8,noise,positive-only,,missing signed evidence
+clip-int8,noise,contradictory-copies,0.0,weak reference match
+clip-int8,held-out-web,known,-0.022650957107543945,weak reference match
+clip-int8,held-out-web,unknown-context,,missing signed evidence
+clip-int8,held-out-web,positive-only,,missing signed evidence
+clip-int8,held-out-web,contradictory-copies,0.0,weak reference match
+siglip-int8,flat-gray,known,-0.0008786618709564209,weak reference match
+siglip-int8,flat-gray,unknown-context,,missing signed evidence
+siglip-int8,flat-gray,positive-only,,missing signed evidence
+siglip-int8,flat-gray,contradictory-copies,0.0,weak reference match
+siglip-int8,familiar-cream,known,0.019081443548202515,weak reference match
+siglip-int8,familiar-cream,unknown-context,,missing signed evidence
+siglip-int8,familiar-cream,positive-only,,missing signed evidence
+siglip-int8,familiar-cream,contradictory-copies,0.0,weak reference match
+siglip-int8,noise,known,-0.009175300598144531,conflicting or indistinct evidence
+siglip-int8,noise,unknown-context,,missing signed evidence
+siglip-int8,noise,positive-only,,missing signed evidence
+siglip-int8,noise,contradictory-copies,0.0,conflicting or indistinct evidence
+siglip-int8,held-out-web,known,0.016691982746124268,
+siglip-int8,held-out-web,unknown-context,,missing signed evidence
+siglip-int8,held-out-web,positive-only,,missing signed evidence
+siglip-int8,held-out-web,contradictory-copies,0.0,conflicting or indistinct evidence
+pixels,flat-gray,known,0.0029795728623867035,weak reference match
+pixels,flat-gray,unknown-context,,missing signed evidence
+pixels,flat-gray,positive-only,,missing signed evidence
+pixels,flat-gray,contradictory-copies,0.0,weak reference match
+pixels,familiar-cream,known,0.36887842416763306,
+pixels,familiar-cream,unknown-context,,missing signed evidence
+pixels,familiar-cream,positive-only,,missing signed evidence
+pixels,familiar-cream,contradictory-copies,0.0,conflicting or indistinct evidence
+pixels,noise,known,0.008084207773208618,weak reference match
+pixels,noise,unknown-context,,missing signed evidence
+pixels,noise,positive-only,,missing signed evidence
+pixels,noise,contradictory-copies,0.0,weak reference match
+pixels,held-out-web,known,0.2089012861251831,
+pixels,held-out-web,unknown-context,,missing signed evidence
+pixels,held-out-web,positive-only,,missing signed evidence
+pixels,held-out-web,contradictory-copies,0.0,conflicting or indistinct evidence
