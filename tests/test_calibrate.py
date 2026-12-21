@@ -1,4 +1,5 @@
 import csv
+import json
 import re
 import tempfile
 import threading
@@ -9,8 +10,12 @@ import urllib.request
 from http.server import ThreadingHTTPServer
 from pathlib import Path
 
+import numpy as np
+from PIL import Image
+
+from phase1a.field_panel import MODELS, digest, order_digest
 from taste.calibrate import Packet, handler
-from taste.panel import prepare
+from taste.panel import prepare, write_rows
 
 
 class BrowserSessionTests(unittest.TestCase):
@@ -80,6 +85,64 @@ class BrowserSessionTests(unittest.TestCase):
                             saved = list(csv.DictReader(stream))
                         self.assertEqual([{**r, field: ""} for r in saved], original)
                         self.assertTrue(all(r[field] for r in saved))
+                finally:
+                    server.shutdown()
+                    thread.join()
+
+    def test_field_study_links_and_results(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp)
+            (path / "images").mkdir()
+            refs = [f"images/{c}.png" for c in "abcd"]
+            for i, ref in enumerate(refs):
+                Image.new("RGB", (8, 8), (60 * i, 0, 0)).save(path / ref)
+            cal = [
+                dict(context="x", image=refs[0], label=""),
+                dict(context="x", image=refs[1], label=""),
+            ]
+            held = [
+                dict(context="x", left=refs[2], right=refs[3], choice="", trial=1),
+                dict(context="x", left=refs[3], right=refs[2], choice="", trial=2),
+            ]
+            write_rows(path / "calibration.csv", cal)
+            write_rows(path / "held-out.csv", held)
+            (path / "key.json").write_text(json.dumps(dict(repeats=[[1, 2]])))
+            spec = dict(
+                study="real-commissions-v1",
+                calibration=order_digest(cal, "label"),
+                heldout=order_digest(held, "choice"),
+                key_sha256=digest(path / "key.json"),
+                cache_sha256={},
+            )
+            for name in MODELS:
+                cache = path / (name + ".npz")
+                np.savez(cache, refs=refs, vectors=np.eye(2)[[0, 1, 0, 1]])
+                spec["cache_sha256"][name] = digest(cache)
+            (path / "study.json").write_text(json.dumps(spec))
+            packet = Packet(path)
+            self.assertTrue(packet.field_study)
+            with ThreadingHTTPServer(("127.0.0.1", 0), handler(packet)) as server:
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    base = f"http://127.0.0.1:{server.server_port}"
+
+                    def read(route):
+                        with urllib.request.urlopen(base + route) as r:
+                            return r.read().decode()
+
+                    for answer in ("1", "-1", "left", "right"):
+                        body = read("/")
+                        self.assertIn("images commission", body)
+                        token = re.search("name=trial value='([^']+)'", body)[1]
+                        self.assertIn(f"<a href='/image/{token}/0'", body)
+                        data = urllib.parse.urlencode(
+                            dict(trial=token, value=answer)
+                        ).encode()
+                        urllib.request.urlopen(base + "/answer", data=data).close()
+                    results = read("/results")
+                    self.assertIn("Reversed-repeat agreement: 1/1", results)
+                    self.assertEqual(results.count("forced 1/1"), len(MODELS))
                 finally:
                     server.shutdown()
                     thread.join()

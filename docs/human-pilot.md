@@ -1,5 +1,7 @@
 # Your Phase 1 calibration session
 
+For the follow-up study with exhibition landing pages and magazine covers, start the existing packet with `python -m taste.calibrate private/real-designs-01 --port 8766` and open [the local evaluation](http://127.0.0.1:8766/). Click an image to see it at full size. The completed packet's **View predictions** link compares frozen fourth-block CLIP, ALADIN and CSD on the same primary judgments. It shows forced-choice accuracy, selective accuracy with coverage, and agreement on reversed repeats. Detailed predictions are written to the packet's local `scored.csv`. The instructions below describe the earlier synthetic packet.
+
 **Question.** After a small calibration session, can the system anticipate which design you pick for a given brief? Start with one person. This protocol measures within-person agreement on these stimuli. It cannot establish population-wide accuracy.
 
 ## Before looking at the results

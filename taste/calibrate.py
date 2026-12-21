@@ -43,6 +43,11 @@ class Packet:
         self.directory = directory.resolve(strict=True)
         self.secret = secrets.token_bytes(32)
         self.lock = threading.Lock()
+        study_file = self.directory / "study.json"
+        self.field_study = (
+            study_file.exists()
+            and json.loads(study_file.read_text()).get("study") == "real-commissions-v1"
+        )
         self.current()
 
     def current(self):
@@ -117,6 +122,10 @@ figcaption{font-size:14px;margin-top:8px}.actions{display:flex;justify-content:c
 button,a{font:inherit}button{padding:10px 15px;min-height:44px;min-width:78px;border-radius:6px;background:white;
 color:#202b25;border:1px solid #8a938e;cursor:pointer}button:hover,button:focus-visible{background:#e4ebe6}
 a{color:#214c3d}pre{white-space:pre-wrap}small{color:#52625a}
+main:has(.commission){max-width:1250px}.commission{padding:12px;gap:12px}
+.commission figure{flex:0 1 550px}.commission img{width:auto;max-width:100%;max-height:58vh;margin:auto}
+.commission a{display:block}.commission figcaption{margin:6px 0 0}
+@media(max-width:600px){main:has(.commission){padding:12px}.commission{padding:5px;gap:5px}}
 """
 
 
@@ -174,7 +183,14 @@ def handler(packet):
                     name, _, _, images, options = STAGES[stage]
                     row = rows[index]
                     figs = "".join(
-                        f"<figure><img src='/image/{token}/{i}' alt='{side.title()} design'>"
+                        "<figure>"
+                        + (
+                            f"<a href='/image/{token}/{i}' target='_blank' rel='noopener' title='View design at full size'>"
+                            if packet.field_study
+                            else ""
+                        )
+                        + f"<img src='/image/{token}/{i}' alt='{side.title()} design'>"
+                        + ("</a>" if packet.field_study else "")
                         + (
                             f"<figcaption>{side.title()}</figcaption>"
                             if len(images) > 1
@@ -193,7 +209,7 @@ def handler(packet):
                             f"<header><b>CogniTaste</b><span>{name} · {done} of {len(rows)} saved</span></header>"
                             f"<progress value='{done}' max='{len(rows)}' aria-label='Phase progress'></progress>"
                             f"<h1>{brief}</h1><p>{'How do you feel about this design?' if stage == 0 else 'Which design would you choose?'}</p>"
-                            f"<div class=images>{figs}</div><form method=post action='/answer' class=actions>"
+                            f"<div class='images{' commission' if packet.field_study else ''}'>{figs}</div><form method=post action='/answer' class=actions>"
                             f"<input type=hidden name=trial value='{token}'>{buttons}</form><small>Your choice saves automatically. You can close this page and resume later.</small>"
                         )
                     )
@@ -209,6 +225,13 @@ def handler(packet):
                         (packet.directory / "key.json").read_bytes(), "application/json"
                     )
                 if not state and self.path == "/results":
+                    if packet.field_study:
+                        from phase1a.field_panel import score
+
+                        return self.send(
+                            score(packet.directory).encode(),
+                            "text/plain; charset=utf-8",
+                        )
                     subprocess.run(
                         [
                             sys.executable,
