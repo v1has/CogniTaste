@@ -1,5 +1,7 @@
 # CogniTaste · Taste Engine research
 
+**Start with [where the evidence stands](docs/current-state.md)**, a one-page summary of every phase and what is still unknown.
+
 **Phase 1A** compares frozen style encoders, CLIP patch statistics and lightweight alternatives on a 3,200-image controlled dataset. It includes local CPU results, universal training experiments and four Colab notebooks. [Research guide](phase1a/README.md) · [Findings](phase1a/FINDINGS.md) · [Dataset](phase1a/DATASET.md)
 
 For an existing private calibration packet, run `python -m taste.calibrate private/phase1` and open [the local browser interface](http://127.0.0.1:8765/).
